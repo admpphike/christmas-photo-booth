@@ -417,10 +417,15 @@
               <input id="deviceCodeInput" type="text" placeholder="例如：CB01" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white font-mono text-xs" />
             </div>
             <div>
-              <label class="block font-bold text-xs mb-1">相機解析度與品質檢測</label>
-              <div id="adminCameraDiag" class="px-3 py-2 rounded-xl bg-white border border-amber-200 text-xs text-slate-700">
-                尚未偵測
-              </div>
+              <label class="block font-bold text-xs mb-1">機台活動通行密鑰（防外部惡意上傳）</label>
+              <input id="accessTokenInput" type="password" placeholder="請輸入試算表設定之密鑰" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white font-mono text-xs" />
+            </div>
+          </div>
+
+          <div class="mt-3">
+            <label class="block font-bold text-xs mb-1">相機解析度與品質檢測</label>
+            <div id="adminCameraDiag" class="px-3 py-2 rounded-xl bg-white border border-amber-200 text-xs text-slate-700">
+              尚未偵測
             </div>
           </div>
 
@@ -569,6 +574,7 @@
       mode: 'LIVE', // 'LIVE' | 'COUNTDOWN' | 'PREVIEW' | 'UPLOADING'
       gasUrl: localStorage.getItem('lian_sing_gas_url') || 'https://script.google.com/macros/s/AKfycbz8sYIkSlqbhbfR_f125wLoc3HjAz8Lp-Gj4pLn1Um-7xq9arZVMBkjUCRWy7eSO9_uvA/exec',
       deviceCode: localStorage.getItem('lian_sing_device_code') || 'CB01',
+      accessToken: localStorage.getItem('lian_sing_access_token') || '',
       cameraReady: false,
       rawResolution: '0x0',
       croppedResolution: '0x0',
@@ -634,6 +640,7 @@
       closeAdminBtn: document.getElementById('closeAdminBtn'),
       gasUrlInput: document.getElementById('gasUrlInput'),
       deviceCodeInput: document.getElementById('deviceCodeInput'),
+      accessTokenInput: document.getElementById('accessTokenInput'),
       saveGasConfigBtn: document.getElementById('saveGasConfigBtn'),
       resetDefaultConfigBtn: document.getElementById('resetDefaultConfigBtn'),
       cloudStatusDot: document.getElementById('cloudStatusDot'),
@@ -1367,6 +1374,7 @@
 
       const payload = {
         action: 'uploadPhoto',
+        accessToken: state.accessToken || '',
         uploadId: state.uploadId,
         capturedAt: state.capturedTimestamp,
         deviceCode: state.deviceCode || 'CB01',
@@ -1616,6 +1624,7 @@
       els.openAdminBtn.addEventListener('click', () => {
         els.gasUrlInput.value = state.gasUrl;
         els.deviceCodeInput.value = state.deviceCode;
+        els.accessTokenInput.value = state.accessToken;
         els.adminModal.classList.remove('hidden');
       });
 
@@ -1626,10 +1635,13 @@
       els.saveGasConfigBtn.addEventListener('click', async () => {
         const url = els.gasUrlInput.value.trim();
         const code = els.deviceCodeInput.value.trim() || 'CB01';
+        const token = els.accessTokenInput.value.trim();
         state.gasUrl = url;
         state.deviceCode = code;
+        state.accessToken = token;
         localStorage.setItem('lian_sing_gas_url', url);
         localStorage.setItem('lian_sing_device_code', code);
+        localStorage.setItem('lian_sing_access_token', token);
         els.adminModal.classList.add('hidden');
         await fetchRemoteConfig();
       });
