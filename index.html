@@ -1,0 +1,1657 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Christmas Photo Booth | 聯興國小 聖誕英語自拍活動</title>
+  
+  <!-- 載入 Google Fonts: Noto Sans TC 與 Fredoka 活潑圓潤英文字體 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+  
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- 載入 MediaPipe Hands 裝置端手勢辨識庫 -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            xmasRed: '#D92335',
+            xmasDarkRed: '#A81523',
+            xmasGold: '#FFD05A',
+            xmasCream: '#FFF5E5',
+            xmasOrange: '#F5A623',
+            xmasGreen: '#1E7E48',
+            xmasBrown: '#5C2C16'
+          },
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'sans-serif'],
+            display: ['"Fredoka"', '"Noto Sans TC"', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* 全域觸控與 Kiosk 最佳化設定 */
+    * {
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    body {
+      background-color: #FFF5E5;
+      background-image: radial-gradient(#FFD05A 1px, transparent 1px);
+      background-size: 24px 24px;
+      font-family: 'Noto Sans TC', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* 3:2 相機容器比例鎖定 */
+    .aspect-3-2 {
+      aspect-ratio: 3 / 2;
+    }
+
+    /* 聖誕暖紅橫幅裝飾紋理 */
+    .xmas-header-bg {
+      background: linear-gradient(135deg, #D92335 0%, #B81828 50%, #D92335 100%);
+      box-shadow: 0 4px 12px rgba(217, 35, 53, 0.25);
+    }
+
+    /* 按鈕立體感與點擊回饋 */
+    .btn-3d-red {
+      background: linear-gradient(180deg, #E82C3E 0%, #C41929 100%);
+      box-shadow: 0 5px 0 #8F0E1B, 0 8px 15px rgba(196, 25, 41, 0.35);
+      transition: all 0.12s ease;
+    }
+    .btn-3d-red:active:not(:disabled) {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #8F0E1B, 0 3px 6px rgba(196, 25, 41, 0.35);
+    }
+
+    .btn-3d-green {
+      background: linear-gradient(180deg, #279B59 0%, #1A7340 100%);
+      box-shadow: 0 5px 0 #104D2A, 0 8px 15px rgba(26, 115, 64, 0.35);
+      transition: all 0.12s ease;
+    }
+    .btn-3d-green:active:not(:disabled) {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #104D2A;
+    }
+
+    .btn-3d-amber {
+      background: linear-gradient(180deg, #FFB833 0%, #E59400 100%);
+      box-shadow: 0 5px 0 #A66A00, 0 8px 15px rgba(229, 148, 0, 0.3);
+      transition: all 0.12s ease;
+    }
+    .btn-3d-amber:active:not(:disabled) {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #A66A00;
+    }
+
+    /* 相框卡片選取樣式 */
+    .frame-card {
+      transition: all 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .frame-card.selected {
+      border-color: #D92335;
+      background-color: #FFF2D6;
+      box-shadow: 0 4px 12px rgba(217, 35, 53, 0.18), inset 0 0 0 2px #D92335;
+      transform: translateY(-2px);
+    }
+
+    /* 祝福語膠囊選取樣式 */
+    .greeting-pill {
+      transition: all 0.15s ease;
+    }
+    .greeting-pill.selected {
+      border-color: #D92335;
+      background-color: #FFF0D4;
+      color: #D92335;
+      box-shadow: 0 3px 8px rgba(217, 35, 53, 0.18), inset 0 0 0 2px #D92335;
+      transform: scale(1.02);
+    }
+
+    /* 倒數數字彈跳動畫 */
+    @keyframes popCount {
+      0% { transform: scale(0.4); opacity: 0; }
+      50% { transform: scale(1.15); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-countdown {
+      animation: popCount 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* 快門閃光動畫 */
+    @keyframes shutterFlash {
+      0% { opacity: 0.95; }
+      100% { opacity: 0; }
+    }
+    .animate-flash {
+      animation: shutterFlash 0.45s ease-out forwards;
+    }
+
+    /* 自訂捲軸（避免右側小螢幕溢出時醜陋） */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #FFF5E5;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #F5A623;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col text-xmasBrown">
+
+  <!-- ==================== 頂部聖誕主題橫幅 ==================== -->
+  <header class="xmas-header-bg text-white px-3 py-2 sm:px-6 sm:py-2.5 relative overflow-hidden shrink-0">
+    <!-- 背景雪花與裝飾 SVG -->
+    <div class="max-w-[1440px] mx-auto flex items-center justify-between relative z-10">
+      <!-- 左側聖誕老人可愛插畫 SVG -->
+      <div class="hidden sm:flex items-center gap-2">
+        <svg class="w-11 h-11 drop-shadow" viewBox="0 0 64 64" fill="none">
+          <circle cx="32" cy="34" r="18" fill="#FFE0C2"/>
+          <path d="M14 28C14 14 24 8 32 8C40 8 50 14 50 28H14Z" fill="#D92335"/>
+          <rect x="12" y="25" width="40" height="7" rx="3.5" fill="#FFFFFF"/>
+          <circle cx="51" cy="14" r="5" fill="#FFFFFF"/>
+          <path d="M16 36C16 48 23 56 32 56C41 56 48 48 48 36C44 40 38 41 32 41C26 41 20 40 16 36Z" fill="#FFFFFF"/>
+          <circle cx="26" cy="33" r="2.2" fill="#3D2314"/>
+          <circle cx="38" cy="33" r="2.2" fill="#3D2314"/>
+          <circle cx="32" cy="37" r="3" fill="#F26B6B"/>
+        </svg>
+        <span class="text-xmasGold text-xl">❄️</span>
+      </div>
+
+      <!-- 中央主副標題 -->
+      <div class="text-center flex-1">
+        <div class="flex items-center justify-center gap-2">
+          <span class="bg-xmasGold text-xmasBrown p-1.5 rounded-xl shadow-sm">
+            <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+              <circle cx="12" cy="13" r="3"/>
+            </svg>
+          </span>
+          <h1 id="appMainTitle" class="font-display text-2xl sm:text-3xl md:text-4xl font-bold tracking-wide text-xmasGold drop-shadow-sm">
+            Christmas Photo Booth
+          </h1>
+        </div>
+        <p id="appSubTitle" class="text-xs sm:text-sm md:text-base font-bold text-white/95 tracking-widest mt-0.5 flex items-center justify-center gap-2">
+          <span>🎄</span>
+          <span>聯興國小・聖誕英語自拍活動</span>
+          <span>🎄</span>
+        </p>
+      </div>
+
+      <!-- 右側聖誕小屋與管理設定齒輪 -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <div class="hidden md:flex items-center gap-1.5 text-sm bg-black/20 px-3 py-1 rounded-full border border-white/20">
+          <span id="cloudStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-300 animate-pulse"></span>
+          <span id="cloudStatusText" class="text-xs font-medium text-white/90">本機預設模式</span>
+        </div>
+        <button id="openAdminBtn" title="教師管理與 GAS 設定" class="p-2 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 transition text-white border border-white/25">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 主操作區（左側 65-70% 相機 / 右側 30-35% 控制項） ==================== -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto p-2.5 sm:p-4 flex flex-col lg:flex-row gap-3 sm:gap-4 items-stretch">
+    
+    <!-- 左側區域：大型 3:2 相機預覽 + 底部拍照控制列 (佔約 66%) -->
+    <section class="w-full lg:w-[66%] flex flex-col justify-between gap-3">
+      
+      <!-- 3:2 攝影機與預覽外框 -->
+      <div class="relative w-full aspect-3-2 bg-slate-900 rounded-3xl overflow-hidden shadow-xl border-4 border-xmasGold/80 flex items-center justify-center">
+        
+        <!-- 隱藏的原始視訊來源（左右鏡像） -->
+        <video id="cameraVideo" class="hidden" playsinline autoplay muted></video>
+        
+        <!-- 即時預覽畫布（包含鏡像相機、雪花、相框與祝福語） -->
+        <canvas id="previewCanvas" class="w-full h-full object-cover block"></canvas>
+
+        <!-- 拍攝後靜態合成照片預覽圖 -->
+        <img id="capturedPhotoImg" alt="拍攝結果預覽" class="hidden w-full h-full object-contain bg-black" />
+
+        <!-- 左上角固定操作與視線提示（不會合成進最終照片） -->
+        <div id="liveOverlayHints" class="absolute top-3 left-3 sm:top-4 sm:left-4 z-20 flex flex-col gap-1.5 pointer-events-none max-w-[85%]">
+          <div class="bg-slate-900/80 backdrop-blur-md text-white px-3.5 py-2 rounded-2xl border border-white/25 shadow-lg flex items-center gap-2.5">
+            <span class="text-2xl sm:text-3xl animate-bounce">🖐️</span>
+            <div>
+              <div class="font-bold text-sm sm:text-base text-xmasGold leading-tight flex items-center gap-2">
+                <span>比出手掌，自動拍照！</span>
+                <span id="gestureBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/30 text-emerald-200 border border-emerald-400/40">手勢偵測啟動中</span>
+              </div>
+              <div class="text-xs sm:text-sm text-white/95 flex items-center gap-1.5 mt-0.5">
+                <span>📷</span>
+                <span>眼睛請看 <strong>Chromebook 上方的鏡頭</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 手掌辨識穩定度進度條（偵測到手掌時顯示） -->
+          <div id="palmProgressContainer" class="hidden bg-slate-900/85 backdrop-blur-md px-3 py-1.5 rounded-xl border border-xmasGold/60 shadow">
+            <div class="flex justify-between text-xs text-xmasGold font-bold mb-1">
+              <span>✋ 偵測到手掌！請保持穩定...</span>
+              <span id="palmPercentText">0%</span>
+            </div>
+            <div class="w-full h-2 bg-white/20 rounded-full overflow-hidden">
+              <div id="palmProgressBar" class="h-full bg-gradient-to-r from-xmasGold to-xmasOrange transition-all duration-75" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右上角相機解析度與狀態徽章（不進入照片） -->
+        <div id="resolutionBadge" class="hidden sm:flex absolute top-3 right-3 z-20 bg-black/55 backdrop-blur-sm text-white/90 text-[11px] px-2.5 py-1 rounded-full border border-white/15 pointer-events-none items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="resolutionText">偵測相機中...</span>
+        </div>
+
+        <!-- 相機錯誤或權限提示遮罩（絕不使用假影像冒充相機） -->
+        <div id="cameraErrorOverlay" class="hidden absolute inset-0 z-30 bg-slate-900/95 text-white p-6 flex flex-col items-center justify-center text-center">
+          <div class="w-16 h-16 rounded-full bg-xmasRed/20 border-2 border-xmasRed flex items-center justify-center text-3xl mb-3">📷</div>
+          <h3 id="cameraErrorTitle" class="text-xl font-bold text-xmasGold mb-2">無法啟動前置鏡頭</h3>
+          <p id="cameraErrorMsg" class="text-sm text-slate-200 max-w-md mb-5 leading-relaxed">
+            請確認 Chromebook 已允許本網頁使用相機權限，或檢查鏡頭是否被其他程式占用。
+          </p>
+          <button id="retryCameraBtn" class="btn-3d-amber text-xmasBrown font-bold px-6 py-3 rounded-2xl text-base">
+            🔄 重新啟動相機
+          </button>
+        </div>
+
+        <!-- 3-2-1 大型高對比倒數遮罩（不合成至照片） -->
+        <div id="countdownOverlay" class="hidden absolute inset-0 z-30 bg-black/30 flex flex-col items-center justify-center pointer-events-none">
+          <div id="countdownNumber" class="font-display text-[120px] sm:text-[160px] font-bold text-xmasGold leading-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.85)]" style="-webkit-text-stroke: 4px #D92335;">
+            3
+          </div>
+          <div class="mt-2 bg-xmasRed text-white font-bold px-5 py-1.5 rounded-full text-base sm:text-lg shadow-lg border-2 border-xmasGold">
+            👀 請看 Chromebook 上方鏡頭微笑！
+          </div>
+        </div>
+
+        <!-- 拍攝完成後之預覽提示與上傳狀態遮罩 -->
+        <div id="previewBanner" class="hidden absolute top-3 left-3 right-3 z-20 flex items-center justify-between pointer-events-none">
+          <span class="bg-xmasBrown/90 text-xmasGold font-bold px-4 py-1.5 rounded-full text-xs sm:text-sm border border-xmasGold/50 shadow-lg">
+            ✨ 照片預覽確認（4×6 吋高畫質）
+          </span>
+          <span id="photoQualityTag" class="bg-black/70 text-white text-xs px-3 py-1 rounded-full border border-white/20">
+            1800×1200 px
+          </span>
+        </div>
+
+        <!-- 上傳中 / 成功 / 失敗 狀態覆蓋層 -->
+        <div id="uploadStatusOverlay" class="hidden absolute inset-0 z-40 bg-slate-900/85 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center text-white">
+          <div id="uploadSpinner" class="w-14 h-14 border-4 border-xmasGold border-t-transparent rounded-full animate-spin mb-4"></div>
+          <div id="uploadSuccessIcon" class="hidden text-6xl mb-3 animate-bounce">🎄✨</div>
+          <div id="uploadErrorIcon" class="hidden text-6xl mb-3">⚠️</div>
+          <h3 id="uploadStatusTitle" class="text-2xl sm:text-3xl font-bold text-xmasGold mb-2">正在儲存您的聖誕照片...</h3>
+          <p id="uploadStatusDesc" class="text-sm sm:text-base text-white/90 max-w-md">請稍候，正在上傳至學校雲端相簿</p>
+          <div id="uploadRetryActions" class="hidden mt-5 flex gap-3">
+            <button id="retryUploadBtn" class="btn-3d-amber text-xmasBrown font-bold px-6 py-3 rounded-2xl">🔄 重新上傳</button>
+            <button id="cancelUploadErrorBtn" class="bg-white/20 hover:bg-white/30 text-white font-bold px-5 py-3 rounded-2xl">返回預覽</button>
+          </div>
+        </div>
+
+        <!-- 快門白色閃光層 -->
+        <div id="shutterFlash" class="hidden absolute inset-0 bg-white z-50 pointer-events-none"></div>
+      </div>
+
+      <!-- 底部操作控制列：拍照模式 vs 預覽確認模式 -->
+      <div class="bg-white/90 rounded-2xl p-2.5 sm:p-3 shadow-md border-2 border-xmasGold/60">
+        <!-- 模式 A：即時拍照控制按鈕 -->
+        <div id="liveControls" class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
+          <button id="takePhotoBtn" class="btn-3d-red flex-1 text-white font-bold py-3.5 px-6 rounded-2xl flex items-center justify-center gap-3 text-lg sm:text-xl cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+              <circle cx="12" cy="13" r="3"/>
+            </svg>
+            <span>拍照 Take a Photo</span>
+          </button>
+
+          <div class="w-full sm:w-auto bg-xmasGold/30 border-2 border-xmasGold rounded-2xl px-4 py-2.5 flex items-center justify-center gap-2 shrink-0">
+            <span class="text-xl">⏱️</span>
+            <span class="font-bold text-xmasBrown text-sm sm:text-base">
+              倒數拍照 <strong id="countdownSettingDisplay" class="text-xmasRed text-xl font-display">3</strong> 秒
+            </span>
+          </div>
+        </div>
+
+        <!-- 模式 B：拍後確認按鈕（重新拍照 / 上傳照片） -->
+        <div id="previewControls" class="hidden grid grid-cols-2 gap-3">
+          <button id="retakeBtn" class="btn-3d-amber text-xmasBrown font-bold py-3.5 px-4 rounded-2xl flex items-center justify-center gap-2 text-base sm:text-lg cursor-pointer">
+            <span class="text-xl">🔄</span>
+            <span>重新拍照 Retake</span>
+          </button>
+          <button id="savePhotoBtn" class="btn-3d-green text-white font-bold py-3.5 px-4 rounded-2xl flex items-center justify-center gap-2 text-base sm:text-lg cursor-pointer">
+            <span class="text-xl">☁️</span>
+            <span>上傳照片 Save Photo</span>
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- 右側區域：六款相框、下雪濾鏡、六句英文祝福 (佔約 34%) -->
+    <aside class="w-full lg:w-[34%] bg-white/95 rounded-3xl p-3 sm:p-4 shadow-xl border-2 border-xmasGold/70 flex flex-col justify-between gap-3">
+      
+      <!-- 1. 聖誕相框 Frame（兩欄三列觸控卡片） -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="font-bold text-base sm:text-lg text-xmasBrown flex items-center gap-1.5">
+            <span class="text-xl">🖼️</span>
+            <span>聖誕相框 Frame <span class="text-xs font-normal text-xmasBrown/70">（選擇一款）</span></span>
+          </h2>
+        </div>
+        <div id="frameGrid" class="grid grid-cols-2 gap-2">
+          <!-- 由 JavaScript 動態渲染 6 款多元文化相框卡片 -->
+        </div>
+      </div>
+
+      <!-- 2. 背景濾鏡 Background Filter（互斥單選：下雪 / 不下雪） -->
+      <div class="border-t border-xmasGold/40 pt-2.5">
+        <h2 class="font-bold text-base sm:text-lg text-xmasBrown flex items-center gap-1.5 mb-2">
+          <span class="text-xl">❄️</span>
+          <span>背景濾鏡 Background Filter</span>
+        </h2>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="snowOnBtn" class="p-2.5 rounded-2xl border-2 border-xmasRed bg-amber-50 text-xmasBrown font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer shadow-sm">
+            <span id="snowOnRadio" class="w-4 h-4 rounded-full border-4 border-xmasRed bg-white shrink-0"></span>
+            <span>下雪效果（雪花飄落）</span>
+          </button>
+          <button type="button" id="snowOffBtn" class="p-2.5 rounded-2xl border-2 border-amber-200 bg-white text-xmasBrown/80 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer">
+            <span id="snowOffRadio" class="w-4 h-4 rounded-full border-2 border-gray-300 bg-white shrink-0"></span>
+            <span>不下雪（原始背景）</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 3. 英文祝福 Greeting（兩欄三列觸控按鈕） -->
+      <div class="border-t border-xmasGold/40 pt-2.5">
+        <h2 class="font-bold text-base sm:text-lg text-xmasBrown flex items-center gap-1.5 mb-2">
+          <span class="text-xl">🎁</span>
+          <span>英文祝福 Greeting <span class="text-xs font-normal text-xmasBrown/70">（選擇一則）</span></span>
+        </h2>
+        <div id="greetingGrid" class="grid grid-cols-2 gap-2">
+          <!-- 由 JavaScript 動態渲染 6 句英文祝福按鈕 -->
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+  <!-- ==================== 教師後台管理與部署說明彈窗 ==================== -->
+  <div id="adminModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border-4 border-xmasGold text-xmasBrown">
+      <div class="flex items-center justify-between border-b border-amber-200 pb-3 mb-4">
+        <div class="flex items-center gap-2">
+          <span class="text-2xl">⚙️</span>
+          <h2 class="text-xl font-bold text-xmasRed">聯興國小自拍機 — 系統連線與管理設定</h2>
+        </div>
+        <button id="closeAdminBtn" class="p-2 rounded-xl bg-amber-100 hover:bg-amber-200 font-bold text-xmasBrown">✕</button>
+      </div>
+
+      <div class="space-y-4 text-sm">
+        <!-- GAS Web App URL 設定 -->
+        <div class="bg-amber-50/80 p-4 rounded-2xl border border-amber-200">
+          <label class="block font-bold text-base mb-1 text-xmasBrown">1. Google Apps Script (GAS) 網頁應用程式網址</label>
+          <p class="text-xs text-xmasBrown/75 mb-2">
+            貼上部署後的 <code class="bg-white px-1.5 py-0.5 rounded border">https://script.google.com/macros/s/.../exec</code> 網址，即可從 Google Sheets 動態讀取相框描述、祝福語並自動將照片上傳至 Google Drive。
+          </p>
+          <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/您的部署ID/exec" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-amber-300 focus:border-xmasRed outline-none bg-white text-slate-800 font-mono text-xs" />
+          
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+            <div>
+              <label class="block font-bold text-xs mb-1">Chromebook 設備代碼（區分多台機器）</label>
+              <input id="deviceCodeInput" type="text" placeholder="例如：CB01" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white font-mono text-xs" />
+            </div>
+            <div>
+              <label class="block font-bold text-xs mb-1">相機解析度與品質檢測</label>
+              <div id="adminCameraDiag" class="px-3 py-2 rounded-xl bg-white border border-amber-200 text-xs text-slate-700">
+                尚未偵測
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2 mt-3">
+            <button id="saveGasConfigBtn" class="btn-3d-red text-white font-bold px-4 py-2 rounded-xl text-xs sm:text-sm">
+              💾 儲存並立即同步 Sheets 資料
+            </button>
+            <button id="resetDefaultConfigBtn" class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold px-4 py-2 rounded-xl text-xs sm:text-sm">
+              恢復內建預設離線模式
+            </button>
+          </div>
+        </div>
+
+        <!-- 步驟教學摘要 -->
+        <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2 text-xs leading-relaxed">
+          <h3 class="font-bold text-sm text-slate-800">📋 教師快速部署檢核清單</h3>
+          <ol class="list-decimal list-inside space-y-1 text-slate-700">
+            <li>建立 Google 試算表「聯興國小校園自拍機管理後臺」，貼上 <strong>Code.gs</strong> 並執行 <code class="bg-white px-1 border">initializeSheets()</code> 自動建立 4 個工作表。</li>
+            <li>在 Google Drive 建立資料夾，複製網址中的 <strong>Folder ID</strong> 填入「設定」工作表的 <code class="bg-white px-1 border">資料夾ID</code> 欄位（請勿設為公開連結）。</li>
+            <li>點選 GAS 右上角「部署 → 新增部署 → 網頁應用程式」，執行身分選「我」，存取權選「所有人」，複製 <strong>/exec</strong> 網址貼入上方欄位。</li>
+            <li>Chromebook Kiosk 部署：至 Google Admin Console → 裝置 → Chrome → 應用程式與擴充功能 → Kiosks，加入正式 HTTPS 網址並開啟攝影機權限。</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 輕量訊息通知框（取代禁止使用的 alert） -->
+  <div id="toastBox" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 text-white px-5 py-3 rounded-2xl shadow-2xl border border-xmasGold text-sm font-bold flex items-center gap-2 transition-all">
+    <span id="toastIcon">🔔</span>
+    <span id="toastText">通知訊息</span>
+  </div>
+
+  <!-- ==================== 核心應用程式邏輯 ==================== -->
+  <script>
+    /**
+     * 聯興國小 Christmas Photo Booth 核心控制模組
+     * 符合規格書：
+     * 1. 3:2 比例裁切與 1800x1200 px (4x6吋 300PPI目標) 高解析度合成
+     * 2. 六款多元文化相框（支援 Sheets 動態描述與外部透明 PNG，並內建精緻高解析向量繪製備援）
+     * 3. 裝置端 MediaPipe Hands 手掌辨識（張開五指穩定1秒觸發，倒數/預覽時自動暫停）
+     * 4. 背景下雪粒子特效（即時預覽與拍照合成同步渲染）
+     * 5. Google Apps Script 安全對接與防重複上傳機制
+     */
+
+    // 預設系統設定（可被 Google Sheets 覆蓋）
+    const DEFAULT_SETTINGS = {
+      appTitle: 'Christmas Photo Booth',
+      subTitle: '聯興國小・聖誕英語自拍活動',
+      countdownSec: 3,
+      gestureEnabled: true,
+      gestureHoldSec: 1.0,
+      defaultFrameId: '01',
+      defaultGreetingId: '01',
+      defaultSnow: true,
+      outputWidth: 1800,
+      outputHeight: 1200,
+      jpegQuality: 0.96,
+      autoReturnSec: 3,
+      allowCapture: true,
+      allowUpload: true
+    };
+
+    // 預設六款多元文化相框資料（符合規格書第五章）
+    const DEFAULT_FRAMES = [
+      {
+        id: '01',
+        name: '歡樂聖誕',
+        enName: 'Merry Christmas',
+        imageUrl: '',
+        description: '世界各地的聖誕節慶祝活動，充滿禮物、歡樂與祝福。',
+        icon: '🎅',
+        order: 1,
+        enabled: true
+      },
+      {
+        id: '02',
+        name: '行憲紀念日',
+        enName: 'Constitution Day',
+        imageUrl: '',
+        description: '臺灣的國定假日，紀念《中華民國憲法》施行，認識民主、自由與平等。',
+        icon: '🇹🇼',
+        order: 2,
+        enabled: true
+      },
+      {
+        id: '03',
+        name: '伯利恆之星',
+        enName: 'Star of Bethlehem',
+        imageUrl: '',
+        description: '源自基督宗教文化，紀念耶穌誕生，象徵希望與和平。',
+        icon: '🌟',
+        order: 3,
+        enabled: true
+      },
+      {
+        id: '04',
+        name: '冬至團圓',
+        enName: 'Winter Solstice',
+        imageUrl: '',
+        description: '華人傳統節氣，人們吃湯圓，象徵團圓與溫暖。',
+        icon: '🥣',
+        order: 4,
+        enabled: true
+      },
+      {
+        id: '05',
+        name: '菲律賓星燈',
+        enName: 'Filipino Christmas',
+        imageUrl: '',
+        description: '菲律賓的聖誕特色，以彩色星燈 Parol 迎接佳節。',
+        icon: '🏮',
+        order: 5,
+        enabled: true
+      },
+      {
+        id: '06',
+        name: '夏日聖誕',
+        enName: 'Summer Christmas',
+        imageUrl: '',
+        description: '澳洲的聖誕節正值夏天，可以在陽光與沙灘中歡度佳節。',
+        icon: '🏄',
+        order: 6,
+        enabled: true
+      }
+    ];
+
+    // 預設六句英文祝福語（符合規格書第七章）
+    const DEFAULT_GREETINGS = [
+      { id: '01', text: 'Merry Christmas!', zh: '聖誕快樂！', order: 1, enabled: true },
+      { id: '02', text: 'Happy Holidays!', zh: '佳節愉快！', order: 2, enabled: true },
+      { id: '03', text: 'Have a wonderful Christmas!', zh: '祝你有個美好的聖誕節！', order: 3, enabled: true },
+      { id: '04', text: 'May your wishes come true!', zh: '願你夢想成真！', order: 4, enabled: true },
+      { id: '05', text: 'Wishing you joy and love!', zh: '祝你充滿喜悅與愛！', order: 5, enabled: true },
+      { id: '06', text: "Let's celebrate together!", zh: '讓我們一起慶祝！', order: 6, enabled: true }
+    ];
+
+    // 全域應用程式狀態
+    const state = {
+      settings: { ...DEFAULT_SETTINGS },
+      frames: [...DEFAULT_FRAMES],
+      greetings: [...DEFAULT_GREETINGS],
+      selectedFrameId: '01',
+      selectedGreetingId: '01',
+      snowEnabled: true,
+      mode: 'LIVE', // 'LIVE' | 'COUNTDOWN' | 'PREVIEW' | 'UPLOADING'
+      gasUrl: localStorage.getItem('lian_sing_gas_url') || '',
+      deviceCode: localStorage.getItem('lian_sing_device_code') || 'CB01',
+      cameraReady: false,
+      rawResolution: '0x0',
+      croppedResolution: '0x0',
+      is300PpiQualified: false,
+      capturedDataUrl: null,
+      capturedTimestamp: null,
+      uploadId: null,
+      isUploading: false,
+      loadedFrameImages: {}, // 快取已載入的外部 PNG 圖片
+      // 手勢辨識狀態
+      handsDetector: null,
+      handsReady: false,
+      palmHoldStartTime: null,
+      requirePalmRelease: false,
+      lastHandCheckTime: 0
+    };
+
+    // DOM 元素參照
+    const els = {
+      video: document.getElementById('cameraVideo'),
+      canvas: document.getElementById('previewCanvas'),
+      capturedImg: document.getElementById('capturedPhotoImg'),
+      frameGrid: document.getElementById('frameGrid'),
+      greetingGrid: document.getElementById('greetingGrid'),
+      snowOnBtn: document.getElementById('snowOnBtn'),
+      snowOffBtn: document.getElementById('snowOffBtn'),
+      snowOnRadio: document.getElementById('snowOnRadio'),
+      snowOffRadio: document.getElementById('snowOffRadio'),
+      takePhotoBtn: document.getElementById('takePhotoBtn'),
+      retakeBtn: document.getElementById('retakeBtn'),
+      savePhotoBtn: document.getElementById('savePhotoBtn'),
+      liveControls: document.getElementById('liveControls'),
+      previewControls: document.getElementById('previewControls'),
+      liveOverlayHints: document.getElementById('liveOverlayHints'),
+      previewBanner: document.getElementById('previewBanner'),
+      countdownOverlay: document.getElementById('countdownOverlay'),
+      countdownNumber: document.getElementById('countdownNumber'),
+      shutterFlash: document.getElementById('shutterFlash'),
+      cameraErrorOverlay: document.getElementById('cameraErrorOverlay'),
+      cameraErrorTitle: document.getElementById('cameraErrorTitle'),
+      cameraErrorMsg: document.getElementById('cameraErrorMsg'),
+      retryCameraBtn: document.getElementById('retryCameraBtn'),
+      palmProgressContainer: document.getElementById('palmProgressContainer'),
+      palmProgressBar: document.getElementById('palmProgressBar'),
+      palmPercentText: document.getElementById('palmPercentText'),
+      gestureBadge: document.getElementById('gestureBadge'),
+      resolutionBadge: document.getElementById('resolutionBadge'),
+      resolutionText: document.getElementById('resolutionText'),
+      photoQualityTag: document.getElementById('photoQualityTag'),
+      uploadStatusOverlay: document.getElementById('uploadStatusOverlay'),
+      uploadSpinner: document.getElementById('uploadSpinner'),
+      uploadSuccessIcon: document.getElementById('uploadSuccessIcon'),
+      uploadErrorIcon: document.getElementById('uploadErrorIcon'),
+      uploadStatusTitle: document.getElementById('uploadStatusTitle'),
+      uploadStatusDesc: document.getElementById('uploadStatusDesc'),
+      uploadRetryActions: document.getElementById('uploadRetryActions'),
+      retryUploadBtn: document.getElementById('retryUploadBtn'),
+      cancelUploadErrorBtn: document.getElementById('cancelUploadErrorBtn'),
+      // 管理彈窗
+      adminModal: document.getElementById('adminModal'),
+      openAdminBtn: document.getElementById('openAdminBtn'),
+      closeAdminBtn: document.getElementById('closeAdminBtn'),
+      gasUrlInput: document.getElementById('gasUrlInput'),
+      deviceCodeInput: document.getElementById('deviceCodeInput'),
+      saveGasConfigBtn: document.getElementById('saveGasConfigBtn'),
+      resetDefaultConfigBtn: document.getElementById('resetDefaultConfigBtn'),
+      cloudStatusDot: document.getElementById('cloudStatusDot'),
+      cloudStatusText: document.getElementById('cloudStatusText'),
+      adminCameraDiag: document.getElementById('adminCameraDiag')
+    };
+
+    const previewCtx = els.canvas.getContext('2d');
+
+    // ==================== 雪花粒子系統 ====================
+    const snowflakes = [];
+    const SNOW_COUNT = 65;
+
+    function initSnowflakes() {
+      snowflakes.length = 0;
+      for (let i = 0; i < SNOW_COUNT; i++) {
+        snowflakes.push({
+          x: Math.random(), // 正規化 0~1 座標，方便同步渲染至預覽與 1800x1200 輸出畫布
+          y: Math.random(),
+          r: 0.003 + Math.random() * 0.006, // 相對寬度比例半徑
+          speedY: 0.0012 + Math.random() * 0.0022,
+          drift: (Math.random() - 0.5) * 0.001,
+          phase: Math.random() * Math.PI * 2,
+          opacity: 0.55 + Math.random() * 0.45
+        });
+      }
+    }
+
+    function updateSnowflakes() {
+      for (const s of snowflakes) {
+        s.y += s.speedY;
+        s.phase += 0.02;
+        s.x += Math.sin(s.phase) * 0.0008 + s.drift;
+        if (s.y > 1.02) {
+          s.y = -0.02;
+          s.x = Math.random();
+        }
+        if (s.x > 1.02) s.x = -0.02;
+        if (s.x < -0.02) s.x = 1.02;
+      }
+    }
+
+    /**
+     * 繪製雪花於指定畫布（保留中央臉部區域較低密度，避免遮擋學生臉部）
+     */
+    function renderSnowLayer(ctx, width, height) {
+      if (!state.snowEnabled) return;
+      ctx.save();
+      for (const s of snowflakes) {
+        const px = s.x * width;
+        const py = s.y * height;
+        const radius = Math.max(2, s.r * width);
+
+        // 計算距離畫面中央的距離，中央人臉區域降低透明度避免遮臉
+        const dx = (s.x - 0.5) * 1.4;
+        const dy = (s.y - 0.48) * 1.4;
+        const distFromCenter = Math.sqrt(dx * dx + dy * dy);
+        const centerFade = distFromCenter < 0.38 ? 0.25 : 1.0;
+
+        ctx.beginPath();
+        ctx.arc(px, py, radius, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 255, 255, ${s.opacity * centerFade})`;
+        ctx.shadowColor = 'rgba(255, 255, 255, 0.8)';
+        ctx.shadowBlur = radius * 1.5;
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // ==================== 內建六款多元文化相框高解析繪製引擎 ====================
+    /**
+     * 當教師尚未於 Google Sheets 填入外部 PNG 網址，或外部圖片載入失敗時，
+     * 自動在 Canvas 上繪製符合規格書第五章設計元素的精緻透明邊框（四周 5% 安全範圍，中央完全透明不遮臉）
+     */
+    function renderBuiltInVectorFrame(ctx, w, h, frameId) {
+      ctx.save();
+      const pad = Math.min(w, h) * 0.035;
+
+      // 輔助函式：繪製圓角外框線
+      const drawBorderRibbon = (primaryColor, secondaryColor) => {
+        ctx.lineWidth = w * 0.014;
+        ctx.strokeStyle = primaryColor;
+        ctx.strokeRect(ctx.lineWidth / 2, ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth);
+
+        ctx.lineWidth = w * 0.004;
+        ctx.strokeStyle = secondaryColor;
+        ctx.setLineDash([w * 0.015, w * 0.01]);
+        ctx.strokeRect(w * 0.018, w * 0.018, w - w * 0.036, h - w * 0.036);
+        ctx.setLineDash([]);
+      };
+
+      if (frameId === '01') {
+        // 01 歡樂聖誕：暖紅、金黃、聖誕綠松枝與鈴鐺
+        drawBorderRibbon('#D92335', '#FFD05A');
+        // 頂部松葉花環
+        for (let i = 0; i <= 14; i++) {
+          const cx = (w / 14) * i;
+          ctx.beginPath();
+          ctx.arc(cx, 0, w * 0.045, 0, Math.PI);
+          ctx.fillStyle = i % 2 === 0 ? '#1E7E48' : '#155E34';
+          ctx.fill();
+          if (i % 2 === 1) {
+            ctx.beginPath();
+            ctx.arc(cx, w * 0.025, w * 0.008, 0, Math.PI * 2);
+            ctx.fillStyle = i % 4 === 1 ? '#D92335' : '#FFD05A';
+            ctx.fill();
+          }
+        }
+        // 頂部中央金色雙鈴鐺與紅蝴蝶結
+        ctx.font = `${Math.round(w * 0.065)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText('🔔🎀🔔', w * 0.5, pad * 0.3);
+        // 左右下角聖誕禮物與雪人
+        ctx.font = `${Math.round(w * 0.075)}px sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText('⛄🎄', pad * 0.8, h - pad * 0.6);
+        ctx.textAlign = 'right';
+        ctx.fillText('🎁🦌', w - pad * 0.8, h - pad * 0.6);
+
+      } else if (frameId === '02') {
+        // 02 行憲紀念日：紅藍白金配色、國旗元素、和平鴿與彩帶
+        drawBorderRibbon('#00297B', '#D92335');
+        // 頂部紅藍白三色彩帶波浪
+        const colors = ['#D92335', '#FFFFFF', '#00297B'];
+        colors.forEach((c, idx) => {
+          ctx.fillStyle = c;
+          ctx.fillRect(0, idx * (h * 0.012), w, h * 0.012);
+        });
+        ctx.font = `${Math.round(w * 0.065)}px sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText('🇹🇼🕊️', pad * 0.9, pad * 1.1);
+        ctx.textAlign = 'right';
+        ctx.fillText('📜✨', w - pad * 0.9, pad * 1.1);
+        ctx.textBaseline = 'bottom';
+        ctx.textAlign = 'left';
+        ctx.fillText('⚖️🇹🇼', pad * 0.9, h - pad * 0.6);
+        ctx.textAlign = 'right';
+        ctx.fillText('🎊🏛️', w - pad * 0.9, h - pad * 0.6);
+
+      } else if (frameId === '03') {
+        // 03 伯利恆之星：星空藍、金黃、奶油白與大伯利恆之星
+        drawBorderRibbon('#1D3557', '#FFD05A');
+        // 頂部中央閃耀金星光芒
+        const starX = w * 0.5;
+        const starY = h * 0.075;
+        const grad = ctx.createRadialGradient(starX, starY, 5, starX, starY, w * 0.14);
+        grad.addColorStop(0, 'rgba(255, 224, 102, 0.85)');
+        grad.addColorStop(1, 'rgba(255, 224, 102, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(starX, starY, w * 0.14, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.font = `${Math.round(w * 0.07)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText('✨🌟✨', starX, pad * 0.5);
+        ctx.textBaseline = 'bottom';
+        ctx.textAlign = 'left';
+        ctx.fillText('🐑🌙', pad * 0.9, h - pad * 0.6);
+        ctx.textAlign = 'right';
+        ctx.fillText('🕊️⭐', w - pad * 0.9, h - pad * 0.6);
+
+      } else if (frameId === '04') {
+        // 04 冬至團圓：暖紅、粉紅、米白、淡金，湯圓與梅花
+        drawBorderRibbon('#C93B4B', '#F7CAD0');
+        ctx.font = `${Math.round(w * 0.065)}px sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText('🌸🏮', pad * 0.9, pad * 0.8);
+        ctx.textAlign = 'right';
+        ctx.fillText('🏮🌸', w - pad * 0.9, pad * 0.8);
+        ctx.textBaseline = 'bottom';
+        ctx.textAlign = 'left';
+        ctx.fillText('🥣🍡', pad * 0.9, h - pad * 0.6);
+        ctx.textAlign = 'right';
+        ctx.fillText('🍵🌸', w - pad * 0.9, h - pad * 0.6);
+
+      } else if (frameId === '05') {
+        // 05 菲律賓星燈 Parol：金黃、橘紅、寶藍，彩色星燈
+        drawBorderRibbon('#F5A623', '#0057B7');
+        ctx.font = `${Math.round(w * 0.068)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText('🌟🏮✨🏮🌟', w * 0.5, pad * 0.6);
+        ctx.textBaseline = 'bottom';
+        ctx.textAlign = 'left';
+        ctx.fillText('🇵🇭✨', pad * 0.9, h - pad * 0.6);
+        ctx.textAlign = 'right';
+        ctx.fillText('🎶🌟', w - pad * 0.9, h - pad * 0.6);
+
+      } else if (frameId === '06') {
+        // 06 夏日聖誕：天空藍、海洋藍、陽光黃橘，沙灘衝浪與袋鼠
+        drawBorderRibbon('#0096C7', '#FFB703');
+        // 底部海洋波浪裝飾
+        ctx.fillStyle = 'rgba(0, 150, 199, 0.25)';
+        ctx.fillRect(0, h - h * 0.04, w, h * 0.04);
+        ctx.font = `${Math.round(w * 0.068)}px sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText('☀️🌴', pad * 0.9, pad * 0.7);
+        ctx.textAlign = 'right';
+        ctx.fillText('🕶️🌊', w - pad * 0.9, pad * 0.7);
+        ctx.textBaseline = 'bottom';
+        ctx.textAlign = 'left';
+        ctx.fillText('🏄‍♂️🇦🇺', pad * 0.9, h - pad * 0.5);
+        ctx.textAlign = 'right';
+        ctx.fillText('🦘🎅', w - pad * 0.9, h - pad * 0.5);
+      }
+
+      ctx.restore();
+    }
+
+    /**
+     * 繪製相框層（優先使用 Google Sheets 設定的透明 PNG，若無則使用內建高解析向量相框）
+     */
+    function renderFrameLayer(ctx, width, height) {
+      const frame = state.frames.find(f => f.id === state.selectedFrameId) || state.frames[0];
+      if (!frame) return;
+
+      if (frame.imageUrl && state.loadedFrameImages[frame.id]) {
+        const img = state.loadedFrameImages[frame.id];
+        if (img.complete && img.naturalWidth > 0) {
+          ctx.drawImage(img, 0, 0, width, height);
+          return;
+        }
+      }
+      renderBuiltInVectorFrame(ctx, width, height, frame.id);
+    }
+
+    /**
+     * 繪製下方英文祝福語緞帶底板與文字（自動調整字級、置中、不遮臉、位於 5% 沖洗安全範圍內）
+     */
+    function renderGreetingLayer(ctx, width, height) {
+      const greeting = state.greetings.find(g => g.id === state.selectedGreetingId) || state.greetings[0];
+      if (!greeting || !greeting.text) return;
+
+      ctx.save();
+      const text = greeting.text;
+      // 位於下方 5% 安全邊界之上（約在高度 89% 處）
+      const centerX = width * 0.5;
+      const centerY = height * 0.895;
+      const maxBannerWidth = width * 0.64;
+
+      // 動態計算合適字級
+      let fontSize = Math.round(height * 0.056);
+      ctx.font = `700 ${fontSize}px "Fredoka", "Noto Sans TC", sans-serif`;
+      let textMetrics = ctx.measureText(text);
+
+      while (textMetrics.width > maxBannerWidth - width * 0.08 && fontSize > height * 0.028) {
+        fontSize -= 2;
+        ctx.font = `700 ${fontSize}px "Fredoka", "Noto Sans TC", sans-serif`;
+        textMetrics = ctx.measureText(text);
+      }
+
+      const bannerW = Math.min(maxBannerWidth, textMetrics.width + width * 0.11);
+      const bannerH = fontSize * 1.75;
+      const bannerX = centerX - bannerW / 2;
+      const bannerY = centerY - bannerH / 2;
+      const radius = bannerH / 2;
+
+      // 繪製奶油白圓角底板與金色外框
+      ctx.beginPath();
+      ctx.roundRect(bannerX, bannerY, bannerW, bannerH, radius);
+      ctx.fillStyle = 'rgba(255, 248, 232, 0.95)';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+      ctx.shadowBlur = height * 0.015;
+      ctx.shadowOffsetY = height * 0.005;
+      ctx.fill();
+
+      // 關閉陰影後繪製雙層節慶邊框
+      ctx.shadowColor = 'transparent';
+      ctx.lineWidth = Math.max(2, height * 0.005);
+      ctx.strokeStyle = '#D92335';
+      ctx.stroke();
+
+      // 繪製左右冬青葉小裝飾
+      ctx.font = `${Math.round(fontSize * 0.8)}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🎄', bannerX + radius * 0.72, centerY);
+      ctx.fillText('🎄', bannerX + bannerW - radius * 0.72, centerY);
+
+      // 繪製英文祝福語主文字（聖誕暖紅）
+      ctx.font = `700 ${fontSize}px "Fredoka", "Noto Sans TC", sans-serif`;
+      ctx.fillStyle = '#C41929';
+      ctx.fillText(text, centerX, centerY + fontSize * 0.04);
+
+      ctx.restore();
+    }
+
+    /**
+     * 核心影像繪製函式：將相機畫面依 3:2 等比例裁切（不拉伸）並依序疊加雪花、相框、祝福語
+     */
+    function compositeScene(targetCtx, targetW, targetH) {
+      targetCtx.clearRect(0, 0, targetW, targetH);
+
+      if (state.cameraReady && els.video.videoWidth > 0 && els.video.videoHeight > 0) {
+        const vw = els.video.videoWidth;
+        const vh = els.video.videoHeight;
+        const targetRatio = 3 / 2;
+        const videoRatio = vw / vh;
+
+        let sx = 0, sy = 0, sWidth = vw, sHeight = vh;
+        if (videoRatio > targetRatio) {
+          // 視訊較寬，裁切左右兩側
+          sWidth = vh * targetRatio;
+          sx = (vw - sWidth) / 2;
+        } else {
+          // 視訊較高，裁切上下兩側
+          sHeight = vw / targetRatio;
+          sy = (vh - sHeight) / 2;
+        }
+
+        // 前置鏡頭水平鏡像翻轉繪製（僅翻轉人物影像，文字與相框保持正向）
+        targetCtx.save();
+        targetCtx.translate(targetW, 0);
+        targetCtx.scale(-1, 1);
+        targetCtx.drawImage(els.video, sx, sy, sWidth, sHeight, 0, 0, targetW, targetH);
+        targetCtx.restore();
+      } else {
+        // 相機尚未就緒時的溫暖待機背景
+        const bgGrad = targetCtx.createLinearGradient(0, 0, 0, targetH);
+        bgGrad.addColorStop(0, '#A6D8F5');
+        bgGrad.addColorStop(1, '#E3F4FF');
+        targetCtx.fillStyle = bgGrad;
+        targetCtx.fillRect(0, 0, targetW, targetH);
+      }
+
+      // 依規格書第十章順序渲染：原始相機影像 -> 下雪特效 -> 透明 PNG 相框 -> 英文祝福語
+      renderSnowLayer(targetCtx, targetW, targetH);
+      renderFrameLayer(targetCtx, targetW, targetH);
+      renderGreetingLayer(targetCtx, targetW, targetH);
+    }
+
+    // ==================== 即時預覽動畫迴圈 ====================
+    function startRenderLoop() {
+      function loop(timestamp) {
+        if (state.mode === 'LIVE' || state.mode === 'COUNTDOWN') {
+          // 確保預覽畫布尺寸符合顯示區域（效能最佳化：預覽使用適中解析度，拍照時才渲染 1800x1200）
+          const rect = els.canvas.getBoundingClientRect();
+          const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+          const displayW = Math.round(rect.width * dpr) || 900;
+          const displayH = Math.round(displayW * (2 / 3));
+
+          if (els.canvas.width !== displayW || els.canvas.height !== displayH) {
+            els.canvas.width = displayW;
+            els.canvas.height = displayH;
+          }
+
+          updateSnowflakes();
+          compositeScene(previewCtx, els.canvas.width, els.canvas.height);
+
+          // 僅在 LIVE 模式且啟用手勢辨識時進行手掌偵測（限制頻率約 10 FPS 兼顧流暢度與 Chromebook 省電）
+          if (state.mode === 'LIVE' && state.settings.gestureEnabled && state.handsReady && state.cameraReady) {
+            if (timestamp - state.lastHandCheckTime > 100) {
+              state.lastHandCheckTime = timestamp;
+              state.handsDetector.send({ image: els.video }).catch(() => {});
+            }
+          }
+        }
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    }
+
+    // ==================== 相機啟動與解析度檢測 ====================
+    async function initCamera() {
+      els.cameraErrorOverlay.classList.add('hidden');
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('此瀏覽器不支援相機存取 API，請使用新版 Chrome 瀏覽器。');
+        }
+
+        // 優先請求高解析度前置鏡頭（符合 4x6 吋 1800x1200 目標）
+        const constraints = {
+          audio: false,
+          video: {
+            facingMode: 'user',
+            width: { ideal: 2560, min: 1280 },
+            height: { ideal: 1706, min: 720 }
+          }
+        };
+
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        els.video.srcObject = stream;
+
+        await new Promise((resolve) => {
+          els.video.onloadedmetadata = () => {
+            els.video.play();
+            resolve();
+          };
+        });
+
+        const vw = els.video.videoWidth;
+        const vh = els.video.videoHeight;
+        state.cameraReady = true;
+        state.rawResolution = `${vw}×${vh}`;
+
+        // 計算裁切為 3:2 後的有效原始解析度
+        const targetRatio = 3 / 2;
+        let effW = vw, effH = vh;
+        if (vw / vh > targetRatio) {
+          effW = Math.round(vh * targetRatio);
+        } else {
+          effH = Math.round(vw / targetRatio);
+        }
+        state.croppedResolution = `${effW}×${effH}`;
+        state.is300PpiQualified = (effW >= 1800 && effH >= 1200);
+
+        const qualityLabel = state.is300PpiQualified
+          ? `相機 ${state.rawResolution} (達 300PPI 標準)`
+          : `相機 ${state.rawResolution} (有效 ${state.croppedResolution})`;
+
+        els.resolutionText.textContent = qualityLabel;
+        els.adminCameraDiag.textContent = `原始: ${state.rawResolution} | 3:2有效: ${state.croppedResolution} | 300PPI達標: ${state.is300PpiQualified ? '是' : '否(硬體上限)'}`;
+        els.takePhotoBtn.disabled = false;
+
+      } catch (err) {
+        state.cameraReady = false;
+        els.takePhotoBtn.disabled = true;
+        els.cameraErrorOverlay.classList.remove('hidden');
+        
+        if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+          els.cameraErrorTitle.textContent = '相機權限未開啟';
+          els.cameraErrorMsg.textContent = '請點選網址列左側的「相機圖示」並選擇「允許」，再點擊下方重新啟動相機按鈕。';
+        } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+          els.cameraErrorTitle.textContent = '找不到前置攝影機';
+          els.cameraErrorMsg.textContent = '系統未偵測到可用的攝影機設備，請檢查 Chromebook 硬體連接。';
+        } else if (err.name === 'NotReadableError') {
+          els.cameraErrorTitle.textContent = '相機正被其他程式占用';
+          els.cameraErrorMsg.textContent = '請關閉其他正在使用鏡頭的視訊或拍照應用程式後重試。';
+        } else {
+          els.cameraErrorTitle.textContent = '相機初始化失敗';
+          els.cameraErrorMsg.textContent = err.message || '發生未知相機錯誤，請重新整理網頁。';
+        }
+      }
+    }
+
+    // ==================== MediaPipe Hands 裝置端手勢辨識 ====================
+    function initHandGesture() {
+      if (typeof Hands === 'undefined') {
+        els.gestureBadge.textContent = '按鈕拍照模式';
+        return;
+      }
+      try {
+        const hands = new Hands({
+          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+        });
+
+        hands.setOptions({
+          maxNumHands: 2,
+          modelComplexity: 0, // 輕量模型，確保 Chromebook 長時間流暢運行不發熱
+          minDetectionConfidence: 0.65,
+          minTrackingConfidence: 0.6
+        });
+
+        hands.onResults(onHandResults);
+        state.handsDetector = hands;
+        state.handsReady = true;
+        els.gestureBadge.textContent = '手掌感應就緒';
+      } catch (e) {
+        state.handsReady = false;
+        els.gestureBadge.textContent = '按鈕拍照模式';
+      }
+    }
+
+    /**
+     * 判斷是否為「張開五指手掌」手勢
+     */
+    function isOpenPalm(landmarks) {
+      if (!landmarks || landmarks.length < 21) return false;
+      // 檢查食指(8)、中指(12)、無名指(16)、小指(20) 指尖是否高於第二指節(PIP)
+      const indexOpen = landmarks[8].y < landmarks[6].y;
+      const middleOpen = landmarks[12].y < landmarks[10].y;
+      const ringOpen = landmarks[16].y < landmarks[14].y;
+      const pinkyOpen = landmarks[20].y < landmarks[18].y;
+      // 拇指指尖(4)與小指根部(17)距離足夠寬，確認手掌張開而非握拳
+      const palmSpread = Math.hypot(landmarks[4].x - landmarks[17].x, landmarks[4].y - landmarks[17].y) > 0.14;
+
+      return indexOpen && middleOpen && ringOpen && pinkyOpen && palmSpread;
+    }
+
+    function onHandResults(results) {
+      if (state.mode !== 'LIVE' || !state.settings.gestureEnabled) {
+        resetPalmProgress();
+        return;
+      }
+
+      const detectedHands = results.multiHandLandmarks || [];
+      const hasOpenPalm = detectedHands.some(lm => isOpenPalm(lm));
+
+      // 若剛拍完或重拍，須先放下手掌解除先前手勢才能再次觸發（防連拍）
+      if (state.requirePalmRelease) {
+        if (!hasOpenPalm) {
+          state.requirePalmRelease = false;
+        }
+        resetPalmProgress();
+        return;
+      }
+
+      if (hasOpenPalm) {
+        const now = performance.now();
+        if (!state.palmHoldStartTime) {
+          state.palmHoldStartTime = now;
+        }
+        const elapsedSec = (now - state.palmHoldStartTime) / 1000;
+        const holdTarget = Number(state.settings.gestureHoldSec) || 1.0;
+        const percent = Math.min(100, Math.round((elapsedSec / holdTarget) * 100));
+
+        els.palmProgressContainer.classList.remove('hidden');
+        els.palmProgressBar.style.width = `${percent}%`;
+        els.palmPercentText.textContent = `${percent}%`;
+
+        if (elapsedSec >= holdTarget) {
+          state.requirePalmRelease = true;
+          resetPalmProgress();
+          triggerCountdownAndCapture();
+        }
+      } else {
+        resetPalmProgress();
+      }
+    }
+
+    function resetPalmProgress() {
+      state.palmHoldStartTime = null;
+      els.palmProgressContainer.classList.add('hidden');
+      els.palmProgressBar.style.width = '0%';
+    }
+
+    // ==================== 倒數計時與高解析度拍照合成 ====================
+    function triggerCountdownAndCapture() {
+      if (state.mode !== 'LIVE') return;
+      if (!state.cameraReady) {
+        showToast('相機尚未就緒，請先允許相機權限', '⚠️');
+        return;
+      }
+      if (!state.settings.allowCapture) {
+        showToast('目前活動拍照功能已暫停開放', '🔒');
+        return;
+      }
+
+      state.mode = 'COUNTDOWN';
+      resetPalmProgress();
+      els.takePhotoBtn.disabled = true;
+
+      let remaining = Number(state.settings.countdownSec) || 3;
+      els.countdownOverlay.classList.remove('hidden');
+      updateCountdownDisplay(remaining);
+
+      const timer = setInterval(() => {
+        remaining -= 1;
+        if (remaining > 0) {
+          updateCountdownDisplay(remaining);
+        } else {
+          clearInterval(timer);
+          els.countdownOverlay.classList.add('hidden');
+          executeHighResCapture();
+        }
+      }, 1000);
+    }
+
+    function updateCountdownDisplay(num) {
+      els.countdownNumber.textContent = num;
+      els.countdownNumber.classList.remove('animate-countdown');
+      void els.countdownNumber.offsetWidth; // 觸發重繪以重播動畫
+      els.countdownNumber.classList.add('animate-countdown');
+    }
+
+    /**
+     * 拍攝瞬間建立離屏高解析度 Canvas（預設 1800x1200 px）合成最終 JPEG
+     */
+    function executeHighResCapture() {
+      // 播放快門閃光效果
+      els.shutterFlash.classList.remove('hidden');
+      els.shutterFlash.classList.add('animate-flash');
+      setTimeout(() => {
+        els.shutterFlash.classList.add('hidden');
+        els.shutterFlash.classList.remove('animate-flash');
+      }, 450);
+
+      const outW = Number(state.settings.outputWidth) || 1800;
+      const outH = Number(state.settings.outputHeight) || 1200;
+      const quality = Number(state.settings.jpegQuality) || 0.96;
+
+      // 建立專屬高解析離屏畫布進行合成（不含任何按鈕、倒數或操作提示）
+      const offscreenCanvas = document.createElement('canvas');
+      offscreenCanvas.width = outW;
+      offscreenCanvas.height = outH;
+      const offCtx = offscreenCanvas.getContext('2d');
+
+      compositeScene(offCtx, outW, outH);
+
+      // 輸出高畫質 JPEG DataURL
+      const dataUrl = offscreenCanvas.toDataURL('image/jpeg', quality);
+      
+      // 釋放離屏畫布記憶體
+      offscreenCanvas.width = 0;
+      offscreenCanvas.height = 0;
+
+      state.capturedDataUrl = dataUrl;
+      state.capturedTimestamp = new Date().toISOString();
+      state.uploadId = generateUniqueId();
+      state.mode = 'PREVIEW';
+
+      // 切換至預覽介面
+      els.canvas.classList.add('hidden');
+      els.liveOverlayHints.classList.add('hidden');
+      els.liveControls.classList.add('hidden');
+
+      els.capturedImg.src = dataUrl;
+      els.capturedImg.classList.remove('hidden');
+      els.previewBanner.classList.remove('hidden');
+      els.previewControls.classList.remove('hidden');
+      els.photoQualityTag.textContent = `${outW}×${outH} px (4×6 吋)`;
+    }
+
+    function generateUniqueId() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let id = '';
+      for (let i = 0; i < 6; i++) {
+        id += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return `${Date.now().toString(36).toUpperCase()}_${id}`;
+    }
+
+    /**
+     * 重新拍照：清除暫存照片但保留學生所選相框、雪花與祝福語，返回即時預覽並重啟手勢
+     */
+    function handleRetake() {
+      if (state.isUploading) return;
+      state.capturedDataUrl = null;
+      state.uploadId = null;
+      state.mode = 'LIVE';
+      state.requirePalmRelease = true;
+
+      els.capturedImg.src = '';
+      els.capturedImg.classList.add('hidden');
+      els.previewBanner.classList.add('hidden');
+      els.previewControls.classList.add('hidden');
+
+      els.canvas.classList.remove('hidden');
+      els.liveOverlayHints.classList.remove('hidden');
+      els.liveControls.classList.remove('hidden');
+      els.takePhotoBtn.disabled = !state.cameraReady;
+    }
+
+    /**
+     * 上傳成功後完全重置狀態供下一組學生使用（保護學生隱私，不殘留上一組照片）
+     */
+    function resetForNextGroup() {
+      state.capturedDataUrl = null;
+      state.uploadId = null;
+      state.isUploading = false;
+      state.mode = 'LIVE';
+      state.requirePalmRelease = true;
+
+      // 恢復預設相框、祝福語與下雪狀態
+      state.selectedFrameId = state.settings.defaultFrameId || '01';
+      state.selectedGreetingId = state.settings.defaultGreetingId || '01';
+      state.snowEnabled = Boolean(state.settings.defaultSnow);
+
+      renderFrameCards();
+      renderGreetingButtons();
+      updateSnowToggleUI();
+
+      els.uploadStatusOverlay.classList.add('hidden');
+      els.capturedImg.src = '';
+      els.capturedImg.classList.add('hidden');
+      els.previewBanner.classList.add('hidden');
+      els.previewControls.classList.add('hidden');
+
+      els.canvas.classList.remove('hidden');
+      els.liveOverlayHints.classList.remove('hidden');
+      els.liveControls.classList.remove('hidden');
+      els.takePhotoBtn.disabled = !state.cameraReady;
+    }
+
+    // ==================== 上傳照片至 Google Apps Script / Drive ====================
+    async function handleSavePhoto() {
+      if (state.isUploading || !state.capturedDataUrl) return;
+      if (!state.settings.allowUpload) {
+        showToast('目前管理員已關閉雲端上傳功能', '🔒');
+        return;
+      }
+
+      if (!state.gasUrl) {
+        // 未設定 GAS 網址時，誠實提示管理者需先設定後端網址，絕不假裝成功
+        els.uploadStatusOverlay.classList.remove('hidden');
+        els.uploadSpinner.classList.add('hidden');
+        els.uploadSuccessIcon.classList.add('hidden');
+        els.uploadErrorIcon.classList.remove('hidden');
+        els.uploadStatusTitle.textContent = '尚未設定 Google Drive 雲端後端';
+        els.uploadStatusDesc.textContent = '請老師點擊右上角「⚙️ 設定」輸入 Google Apps Script 部署網址與資料夾 ID 後即可真實儲存照片。';
+        els.uploadRetryActions.classList.remove('hidden');
+        return;
+      }
+
+      state.isUploading = true;
+      state.mode = 'UPLOADING';
+      els.savePhotoBtn.disabled = true;
+      els.retakeBtn.disabled = true;
+
+      els.uploadStatusOverlay.classList.remove('hidden');
+      els.uploadSpinner.classList.remove('hidden');
+      els.uploadSuccessIcon.classList.add('hidden');
+      els.uploadErrorIcon.classList.add('hidden');
+      els.uploadRetryActions.classList.add('hidden');
+      els.uploadStatusTitle.textContent = '正在儲存您的聖誕照片...';
+      els.uploadStatusDesc.textContent = '請稍候，正在上傳高畫質照片至學校雲端資料夾';
+
+      const currentFrame = state.frames.find(f => f.id === state.selectedFrameId) || state.frames[0];
+      const currentGreeting = state.greetings.find(g => g.id === state.selectedGreetingId) || state.greetings[0];
+
+      const payload = {
+        action: 'uploadPhoto',
+        uploadId: state.uploadId,
+        capturedAt: state.capturedTimestamp,
+        deviceCode: state.deviceCode || 'CB01',
+        frameId: currentFrame ? currentFrame.id : '01',
+        frameName: currentFrame ? `${currentFrame.id} ${currentFrame.name}` : '01 歡樂聖誕',
+        greetingText: currentGreeting ? currentGreeting.text : 'Merry Christmas!',
+        snowEnabled: state.snowEnabled ? 'TRUE' : 'FALSE',
+        rawResolution: state.rawResolution,
+        croppedResolution: state.croppedResolution,
+        outputResolution: `${state.settings.outputWidth}×${state.settings.outputHeight}`,
+        imageBase64: state.capturedDataUrl
+      };
+
+      try {
+        // 使用 text/plain 避免觸發複雜 CORS preflight，GAS doPost 可完整解析 JSON 並回傳真實結果
+        const response = await fetch(state.gasUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'text/plain;charset=utf-8'
+          },
+          body: JSON.stringify(payload)
+        });
+
+        if (!response.ok) {
+          throw new Error(`伺服器回應錯誤 (HTTP ${response.status})`);
+        }
+
+        const result = await response.json();
+        if (result && result.success === true) {
+          // 收到真實成功回應才顯示成功訊息並於 3 秒後自動返回
+          els.uploadSpinner.classList.add('hidden');
+          els.uploadSuccessIcon.classList.remove('hidden');
+          els.uploadStatusTitle.textContent = 'Merry Christmas! 照片已成功儲存！';
+          const returnSec = Number(state.settings.autoReturnSec) || 3;
+          els.uploadStatusDesc.textContent = `已安全儲存至聯興國小活動相簿（${returnSec} 秒後自動返回拍照畫面）`;
+
+          setTimeout(() => {
+            resetForNextGroup();
+            els.savePhotoBtn.disabled = false;
+            els.retakeBtn.disabled = false;
+          }, returnSec * 1000);
+        } else {
+          throw new Error(result?.error || '雲端儲存失敗，請檢查資料夾權限或 GAS 設定。');
+        }
+
+      } catch (error) {
+        // 失敗時保留照片並允許相同 uploadId 重試（後端保證不重複建檔）
+        state.isUploading = false;
+        state.mode = 'PREVIEW';
+        els.savePhotoBtn.disabled = false;
+        els.retakeBtn.disabled = false;
+
+        els.uploadSpinner.classList.add('hidden');
+        els.uploadErrorIcon.classList.remove('hidden');
+        els.uploadStatusTitle.textContent = '照片上傳未完成';
+        els.uploadStatusDesc.textContent = error.message || '網路連線不穩，請點擊「重新上傳」再試一次。';
+        els.uploadRetryActions.classList.remove('hidden');
+      }
+    }
+
+    // ==================== 從 Google Sheets 讀取最新設定、相框與祝福語 ====================
+    async function fetchRemoteConfig() {
+      if (!state.gasUrl) {
+        els.cloudStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-300';
+        els.cloudStatusText.textContent = '本機預設模式';
+        return;
+      }
+
+      els.cloudStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-sky-300 animate-ping';
+      els.cloudStatusText.textContent = '同步 Sheets 中...';
+
+      try {
+        const res = await fetch(`${state.gasUrl}?action=getConfig&t=${Date.now()}`);
+        if (!res.ok) throw new Error('無法讀取 Google Sheets 設定');
+        const data = await res.json();
+
+        if (data && data.success) {
+          if (data.settings) {
+            state.settings = { ...state.settings, ...data.settings };
+            document.getElementById('appMainTitle').textContent = state.settings.appTitle;
+            document.getElementById('appSubTitle').innerHTML = `<span>🎄</span><span>${state.settings.subTitle}</span><span>🎄</span>`;
+            document.getElementById('countdownSettingDisplay').textContent = state.settings.countdownSec;
+            state.selectedFrameId = state.settings.defaultFrameId || '01';
+            state.selectedGreetingId = state.settings.defaultGreetingId || '01';
+            state.snowEnabled = Boolean(state.settings.defaultSnow);
+          }
+
+          if (Array.isArray(data.frames) && data.frames.length > 0) {
+            state.frames = data.frames
+              .filter(f => f.enabled !== false && String(f.enabled).toUpperCase() !== 'FALSE')
+              .sort((a, b) => Number(a.order) - Number(b.order));
+            preloadFramePngs();
+          }
+
+          if (Array.isArray(data.greetings) && data.greetings.length > 0) {
+            state.greetings = data.greetings
+              .filter(g => g.enabled !== false && String(g.enabled).toUpperCase() !== 'FALSE')
+              .sort((a, b) => Number(a.order) - Number(b.order));
+          }
+
+          renderFrameCards();
+          renderGreetingButtons();
+          updateSnowToggleUI();
+
+          els.cloudStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+          els.cloudStatusText.textContent = 'Sheets 已同步';
+          showToast('已成功從 Google Sheets 載入最新設定與文化描述！', '✅');
+        }
+      } catch (err) {
+        els.cloudStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400';
+        els.cloudStatusText.textContent = '同步失敗(已用預設)';
+        showToast('無法連線至 Google Sheets，已自動切換為內建預設資料', '⚠️');
+      }
+    }
+
+    /**
+     * 預先載入 Sheets 中設定的透明 PNG 相框（設定 crossOrigin="anonymous" 確保高解析 Canvas 合成不被污染）
+     */
+    function preloadFramePngs() {
+      state.frames.forEach(frame => {
+        if (frame.imageUrl && frame.imageUrl.startsWith('http')) {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => {
+            state.loadedFrameImages[frame.id] = img;
+          };
+          img.onerror = () => {
+            // 若外部圖片無效或未設定 CORS，自動保留內建向量相框備援，不破圖
+            delete state.loadedFrameImages[frame.id];
+          };
+          img.src = frame.imageUrl;
+        }
+      });
+    }
+
+    // ==================== UI 元件渲染函式 ====================
+    function renderFrameCards() {
+      els.frameGrid.innerHTML = '';
+      state.frames.forEach(frame => {
+        const isSelected = frame.id === state.selectedFrameId;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `frame-card text-left p-2 sm:p-2.5 rounded-2xl border-2 ${
+          isSelected ? 'selected border-xmasRed bg-amber-50' : 'border-amber-200/80 bg-white hover:border-xmasOrange'
+        } flex items-start gap-2 cursor-pointer relative`;
+
+        btn.innerHTML = `
+          <div class="text-2xl sm:text-3xl shrink-0 mt-0.5 select-none">${frame.icon || '🎄'}</div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-bold text-xs sm:text-sm text-xmasRed truncate">${frame.id} ${frame.name}</span>
+              ${isSelected ? '<span class="text-xmasRed text-xs font-black shrink-0">✔</span>' : ''}
+            </div>
+            <div class="text-[11px] font-bold text-xmasOrange truncate leading-tight">${frame.enName}</div>
+            <p class="text-[10px] sm:text-[11px] text-xmasBrown/80 leading-snug mt-0.5 line-clamp-2">${frame.description}</p>
+          </div>
+        `;
+
+        btn.addEventListener('click', () => {
+          if (state.mode !== 'LIVE') return;
+          state.selectedFrameId = frame.id;
+          renderFrameCards();
+        });
+
+        els.frameGrid.appendChild(btn);
+      });
+    }
+
+    function renderGreetingButtons() {
+      els.greetingGrid.innerHTML = '';
+      state.greetings.forEach(item => {
+        const isSelected = item.id === state.selectedGreetingId;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `greeting-pill p-2 sm:p-2.5 rounded-2xl border-2 text-center flex flex-col items-center justify-center min-h-[54px] cursor-pointer ${
+          isSelected
+            ? 'selected border-xmasRed bg-amber-50 text-xmasRed'
+            : 'border-amber-200/90 bg-xmasCream/50 text-xmasBrown hover:border-xmasOrange'
+        }`;
+
+        btn.innerHTML = `
+          <span class="font-display font-bold text-xs sm:text-sm leading-tight">${item.text}</span>
+          <span class="text-[10px] text-xmasBrown/65 mt-0.5">${item.zh || ''}</span>
+        `;
+
+        btn.addEventListener('click', () => {
+          if (state.mode !== 'LIVE') return;
+          state.selectedGreetingId = item.id;
+          renderGreetingButtons();
+        });
+
+        els.greetingGrid.appendChild(btn);
+      });
+    }
+
+    function updateSnowToggleUI() {
+      if (state.snowEnabled) {
+        els.snowOnBtn.className = 'p-2.5 rounded-2xl border-2 border-xmasRed bg-amber-50 text-xmasBrown font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer shadow-sm';
+        els.snowOnRadio.className = 'w-4 h-4 rounded-full border-4 border-xmasRed bg-white shrink-0';
+        els.snowOffBtn.className = 'p-2.5 rounded-2xl border-2 border-amber-200 bg-white text-xmasBrown/70 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer';
+        els.snowOffRadio.className = 'w-4 h-4 rounded-full border-2 border-gray-300 bg-white shrink-0';
+      } else {
+        els.snowOffBtn.className = 'p-2.5 rounded-2xl border-2 border-xmasRed bg-amber-50 text-xmasBrown font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer shadow-sm';
+        els.snowOffRadio.className = 'w-4 h-4 rounded-full border-4 border-xmasRed bg-white shrink-0';
+        els.snowOnBtn.className = 'p-2.5 rounded-2xl border-2 border-amber-200 bg-white text-xmasBrown/70 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer';
+        els.snowOnRadio.className = 'w-4 h-4 rounded-full border-2 border-gray-300 bg-white shrink-0';
+      }
+    }
+
+    let toastTimeout = null;
+    function showToast(msg, icon = '🔔') {
+      const box = document.getElementById('toastBox');
+      document.getElementById('toastText').textContent = msg;
+      document.getElementById('toastIcon').textContent = icon;
+      box.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        box.classList.add('hidden');
+      }, 3200);
+    }
+
+    // ==================== 事件監聽與初始化 ====================
+    function bindEvents() {
+      els.snowOnBtn.addEventListener('click', () => {
+        if (state.mode !== 'LIVE') return;
+        state.snowEnabled = true;
+        updateSnowToggleUI();
+      });
+
+      els.snowOffBtn.addEventListener('click', () => {
+        if (state.mode !== 'LIVE') return;
+        state.snowEnabled = false;
+        updateSnowToggleUI();
+      });
+
+      els.takePhotoBtn.addEventListener('click', triggerCountdownAndCapture);
+      els.retakeBtn.addEventListener('click', handleRetake);
+      els.savePhotoBtn.addEventListener('click', handleSavePhoto);
+      els.retryCameraBtn.addEventListener('click', initCamera);
+
+      els.retryUploadBtn.addEventListener('click', handleSavePhoto);
+      els.cancelUploadErrorBtn.addEventListener('click', () => {
+        els.uploadStatusOverlay.classList.add('hidden');
+      });
+
+      // 管理員設定彈窗事件
+      els.openAdminBtn.addEventListener('click', () => {
+        els.gasUrlInput.value = state.gasUrl;
+        els.deviceCodeInput.value = state.deviceCode;
+        els.adminModal.classList.remove('hidden');
+      });
+
+      els.closeAdminBtn.addEventListener('click', () => {
+        els.adminModal.classList.add('hidden');
+      });
+
+      els.saveGasConfigBtn.addEventListener('click', async () => {
+        const url = els.gasUrlInput.value.trim();
+        const code = els.deviceCodeInput.value.trim() || 'CB01';
+        state.gasUrl = url;
+        state.deviceCode = code;
+        localStorage.setItem('lian_sing_gas_url', url);
+        localStorage.setItem('lian_sing_device_code', code);
+        els.adminModal.classList.add('hidden');
+        await fetchRemoteConfig();
+      });
+
+      els.resetDefaultConfigBtn.addEventListener('click', () => {
+        localStorage.removeItem('lian_sing_gas_url');
+        state.gasUrl = '';
+        els.gasUrlInput.value = '';
+        state.settings = { ...DEFAULT_SETTINGS };
+        state.frames = [...DEFAULT_FRAMES];
+        state.greetings = [...DEFAULT_GREETINGS];
+        renderFrameCards();
+        renderGreetingButtons();
+        updateSnowToggleUI();
+        els.cloudStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-300';
+        els.cloudStatusText.textContent = '本機預設模式';
+        els.adminModal.classList.add('hidden');
+        showToast('已恢復為內建預設離線模式', '🔄');
+      });
+    }
+
+    // 頁面載入完成後啟動所有模組
+    window.addEventListener('load', async () => {
+      initSnowflakes();
+      renderFrameCards();
+      renderGreetingButtons();
+      updateSnowToggleUI();
+      bindEvents();
+      startRenderLoop();
+
+      // 平行啟動相機、手勢辨識與遠端 Google Sheets 設定同步
+      await Promise.all([
+        initCamera(),
+        fetchRemoteConfig()
+      ]);
+      initHandGesture();
+    });
+  </script>
+</body>
+</html>
