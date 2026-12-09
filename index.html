@@ -581,6 +581,7 @@
       // 手勢辨識狀態
       handsDetector: null,
       handsReady: false,
+      isProcessingHand: false,
       palmHoldStartTime: null,
       requirePalmRelease: false,
       lastHandCheckTime: 0
@@ -989,11 +990,16 @@
           updateSnowflakes();
           compositeScene(previewCtx, els.canvas.width, els.canvas.height);
 
-          // 僅在 LIVE 模式且啟用手勢辨識時進行手掌偵測（限制頻率約 10 FPS 兼顧流暢度與 Chromebook 省電）
-          if (state.mode === 'LIVE' && state.settings.gestureEnabled && state.handsReady && state.cameraReady) {
-            if (timestamp - state.lastHandCheckTime > 100) {
+          // 僅在 LIVE 模式且啟用手勢辨識時進行手掌偵測（使用序列化鎖避免 Chromebook 推論塞車）
+          if (state.mode === 'LIVE' && state.settings.gestureEnabled && state.handsReady && state.cameraReady && !state.isProcessingHand) {
+            if (timestamp - state.lastHandCheckTime > 120) {
               state.lastHandCheckTime = timestamp;
-              state.handsDetector.send({ image: els.video }).catch(() => {});
+              state.isProcessingHand = true;
+              state.handsDetector.send({ image: els.video })
+                .catch(() => {})
+                .finally(() => {
+                  state.isProcessingHand = false;
+                });
             }
           }
         }
@@ -1076,47 +1082,56 @@
     }
 
     // ==================== MediaPipe Hands 裝置端手勢辨識 ====================
-    function initHandGesture() {
+    async function initHandGesture() {
       if (typeof Hands === 'undefined') {
         els.gestureBadge.textContent = '按鈕拍照模式';
         return;
       }
       try {
+        els.gestureBadge.textContent = '手勢模型載入中...';
         const hands = new Hands({
-          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${file}`
         });
 
         hands.setOptions({
           maxNumHands: 2,
-          modelComplexity: 0, // 輕量模型，確保 Chromebook 長時間流暢運行不發熱
-          minDetectionConfidence: 0.65,
-          minTrackingConfidence: 0.6
+          modelComplexity: 1,
+          minDetectionConfidence: 0.55,
+          minTrackingConfidence: 0.5
         });
 
         hands.onResults(onHandResults);
+        await hands.initialize();
         state.handsDetector = hands;
         state.handsReady = true;
-        els.gestureBadge.textContent = '手掌感應就緒';
+        els.gestureBadge.textContent = '🖐️ 手掌感應就緒';
       } catch (e) {
+        console.warn('MediaPipe Hands 初始化失敗:', e);
         state.handsReady = false;
         els.gestureBadge.textContent = '按鈕拍照模式';
       }
     }
 
     /**
-     * 判斷是否為「張開五指手掌」手勢
+     * 判斷是否為「張開手掌」手勢（放寬距離與角度容許值，適合小學生在 Chromebook 前自然舉手）
      */
     function isOpenPalm(landmarks) {
       if (!landmarks || landmarks.length < 21) return false;
-      // 檢查食指(8)、中指(12)、無名指(16)、小指(20) 指尖是否高於第二指節(PIP)
-      const indexOpen = landmarks[8].y < landmarks[6].y;
-      const middleOpen = landmarks[12].y < landmarks[10].y;
-      const ringOpen = landmarks[16].y < landmarks[14].y;
-      const pinkyOpen = landmarks[20].y < landmarks[18].y;
-      // 拇指指尖(4)與小指根部(17)距離足夠寬，確認手掌張開而非握拳
-      const palmSpread = Math.hypot(landmarks[4].x - landmarks[17].x, landmarks[4].y - landmarks[17].y) > 0.14;
+      const wrist = landmarks[0];
+      const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-      return indexOpen && middleOpen && ringOpen && pinkyOpen && palmSpread;
+      // 判斷四根手指（食指、中指、無名指、小指）是否伸直：指尖到手腕的距離明顯大於第二指節到手腕的距離
+      const indexExtended = dist(landmarks[8], wrist) > dist(landmarks[6], wrist) * 1.12;
+      const middleExtended = dist(landmarks[12], wrist) > dist(landmarks[10], wrist) * 1.12;
+      const ringExtended = dist(landmarks[16], wrist) > dist(landmarks[14], wrist) * 1.12;
+      const pinkyExtended = dist(landmarks[20], wrist) > dist(landmarks[18], wrist) * 1.12;
+
+      // 至少三根以上手指伸直且手掌有張開（拇指尖與小指根部有適當距離）
+      const extendedCount = [indexExtended, middleExtended, ringExtended, pinkyExtended].filter(Boolean).length;
+      const palmSize = dist(landmarks[0], landmarks[9]);
+      const palmSpread = dist(landmarks[4], landmarks[17]) > palmSize * 0.55;
+
+      return extendedCount >= 3 && palmSpread;
     }
 
     function onHandResults(results) {
