@@ -992,10 +992,12 @@
       els.cameraErrorOverlay.classList.add('hidden');
       updateCameraFacingUI();
 
-      // 若已有開啟的串流，先釋放舊鏡頭資源再切換（手機切換前後鏡頭必備）
+      // 若已有開啟的串流，先釋放舊鏡頭資源並稍作緩衝（避免手機前後鏡頭切換時前鏡頭黑屏）
       if (state.currentStream) {
         state.currentStream.getTracks().forEach(track => track.stop());
         state.currentStream = null;
+        els.video.srcObject = null;
+        await new Promise(r => setTimeout(r, 150));
       }
       state.cameraReady = false;
 
@@ -1004,32 +1006,49 @@
           throw new Error('此瀏覽器不支援相機存取 API，請使用新版 Chrome 瀏覽器。');
         }
 
-        // 請求指定方向（前置 user / 後置 environment）之高解析度鏡頭（符合 4x6 吋 1800x1200 目標）
-        const constraints = {
+        // 針對前置鏡頭與後置鏡頭設定最適合的解析度（部分手機前鏡頭對過高解析度要求會產生黑畫面）
+        const isFront = state.facingMode === 'user';
+        const primaryConstraints = {
           audio: false,
           video: {
             facingMode: { ideal: state.facingMode },
-            width: { ideal: 2560, min: 1280 },
-            height: { ideal: 1706, min: 720 }
+            width: isFront ? { ideal: 1920 } : { ideal: 2560 },
+            height: isFront ? { ideal: 1280 } : { ideal: 1706 }
           }
         };
 
         let stream;
         try {
-          stream = await navigator.mediaDevices.getUserMedia(constraints);
+          stream = await navigator.mediaDevices.getUserMedia(primaryConstraints);
         } catch (firstErr) {
-          // 若指定鏡頭無法使用（例如部分桌機只有單一鏡頭），自動退回預設可用鏡頭
-          stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
+          // 若指定解析度失敗，改用純 facingMode 再試一次
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({
+              audio: false,
+              video: { facingMode: state.facingMode }
+            });
+          } catch (secondErr) {
+            stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
+          }
         }
 
         state.currentStream = stream;
         els.video.srcObject = stream;
 
+        // 等待 loadeddata 確保第一幀影像已實際解碼（避免黑畫面）
         await new Promise((resolve) => {
-          els.video.onloadedmetadata = () => {
-            els.video.play();
+          const onReady = async () => {
+            els.video.removeEventListener('loadeddata', onReady);
+            try {
+              await els.video.play();
+            } catch (e) {}
             resolve();
           };
+          if (els.video.readyState >= 2) {
+            onReady();
+          } else {
+            els.video.addEventListener('loadeddata', onReady);
+          }
         });
 
         // 讀取實際啟用的鏡頭方向並同步狀態
@@ -1603,7 +1622,6 @@
       els.retakeBtn.addEventListener('click', handleRetake);
       els.savePhotoBtn.addEventListener('click', handleSavePhoto);
       els.retryCameraBtn.addEventListener('click', initCamera);
-      els.switchCameraBtn.addEventListener('click', toggleCameraFacing);
 
       els.retryUploadBtn.addEventListener('click', handleSavePhoto);
       els.cancelUploadErrorBtn.addEventListener('click', () => {
